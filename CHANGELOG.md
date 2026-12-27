@@ -18,8 +18,7 @@
 - CLI with severity-based exit codes
 - Python wheel packaging
 - CI workflow
-- 153 automated tests
-
+- 158 offline regression tests passed on 22 December 2026.
 - Authenticated crAPI baseline assessment
 - Baseline CLI command
 - Baseline-specific report generation
@@ -54,5 +53,7 @@
 
 - Full automated crAPI authorization verification is pending.
 - Explicit vehicle ownership requires confirmation.
-- Complete installation duration has not been measured.
+- Application installation was measured at 21 seconds
+  using existing prerequisites and cached dependencies.
+- Full clean-machine installation remains unverified.
 - Hosted CI execution has not been verified.
