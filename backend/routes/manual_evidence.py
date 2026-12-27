@@ -168,22 +168,12 @@ def export_manual_evidence(fmt):
 
 @manual_evidence_routes.get("/api/remediation/status")
 def remediation_status():
-
     import json
     from pathlib import Path
 
-    path = (
-        Path(__file__).resolve().parents[2]
-        / "reports/defensive-verification/audit-summary.json"
-    )
-
-    if not path.is_file():
-        return jsonify({
-            "success": False,
-            "error": "Verification evidence unavailable"
-        }), 404
-
-    record = json.loads(path.read_text())
+    reports_dir = Path(__file__).resolve().parents[2] / "reports"
+    legacy_path = reports_dir / "defensive-verification" / "audit-summary.json"
+    runtime_path = reports_dir / "automated-runtime-verification.json"
 
     fields = (
         "container_health",
@@ -196,12 +186,70 @@ def remediation_status():
         "generated_at"
     )
 
-    return jsonify({
+    common = {
         "success": True,
-        "verification": {
-            key: record.get(key)
-            for key in fields
-        },
         "assessment_mode": "defensive_verification",
         "automated_vulnerability_detection": False
-    })
+    }
+
+    def read_report(path):
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return None, False
+        except (OSError, UnicodeError, ValueError):
+            return None, True
+        if not isinstance(record, dict) or not record.get("generated_at"):
+            return None, True
+        return record, False
+
+    # Prefer the existing detailed report, when valid.
+    record, legacy_invalid = read_report(legacy_path)
+    if record is not None:
+        return jsonify({
+            **common,
+            "status": "available",
+            "report_source": "defensive_verification",
+            "verification": {key: record.get(key) for key in fields}
+        }), 200
+
+    # Fall back to the report produced by verify_crapi_runtime.py.
+    record, runtime_invalid = read_report(runtime_path)
+    if record is not None:
+        checks = record.get("checks")
+        if isinstance(checks, dict):
+            health = checks.get("container_healthy")
+            verification = {
+                "container_health": (
+                    "healthy" if health is True else
+                    "Not confirmed" if health is False else None
+                ),
+                "runtime_controls_passed": None,
+                "runtime_controls_total": None,
+                "valid_baselines": None,
+                "total_baselines": None,
+                "allowed_audit_events": record.get("allowed_audit_events"),
+                "denied_audit_events": record.get("denied_audit_events"),
+                "generated_at": record.get("generated_at")
+            }
+
+            return jsonify({
+                **common,
+                "status": "available",
+                "report_source": "automated_runtime_verification",
+                "verification": verification,
+                "checks": checks,
+                "verdict": record.get("verdict")
+            }), 200
+        runtime_invalid = True
+
+    invalid = legacy_invalid or runtime_invalid
+    return jsonify({
+        **common,
+        "status": "invalid_report" if invalid else "not_available",
+        "verification": None,
+        "message": (
+            "Verification evidence could not be read or is invalid."
+            if invalid else "No verification evidence has been recorded."
+        )
+    }), 200
