@@ -1,6 +1,7 @@
 import { BrowserRouter, HashRouter, Routes, Route } from "react-router-dom";
 
 import AppLayout from "./layouts/AppLayout";
+import ScrollToTop from "./components/ScrollToTop";
 
 import Dashboard from "./pages/Dashboard";
 import APIImport from "./pages/APIImport";
@@ -14,14 +15,21 @@ import Reports from "./pages/Reports";
 import ScanHistory from "./pages/ScanHistory";
 import Settings from "./pages/Settings";
 
-import { isDesktopOffline, isPrivateReporting } from "./services/appMode";
+import {
+  isDesktopOffline,
+  isPrivateReporting
+} from "./services/appMode";
 
 const Router =
-  window.location.protocol === "file:" ? HashRouter : BrowserRouter;
+  window.location.protocol === "file:"
+    ? HashRouter
+    : BrowserRouter;
 
 export default function App() {
   return (
     <Router>
+      <ScrollToTop />
+
       <Routes>
         <Route path="/" element={<AppLayout />}>
 
