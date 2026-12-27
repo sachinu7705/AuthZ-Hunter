@@ -13,6 +13,10 @@ built using Python, Flask, React and SQLite.
 <img width="1339" height="595" alt="1" src="https://github.com/user-attachments/assets/02f7227f-9659-496c-98cd-d584e50d5c6e" />
 
 
+## Project Resource
+
+[View the project file on Google Drive](https://drive.google.com/file/d/1S10qdTabOtklN9E2jxQHtoy7Cmt9XrXV/view?usp=sharing)
+
 ## Features
 
 - OpenAPI specification import
