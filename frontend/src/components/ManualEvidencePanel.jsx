@@ -12,36 +12,60 @@ const initial = {
   source: "manual_user_reported"
 };
 
+function requestRecords(signal) {
+  return api.get("/manual-evidence", {
+    signal,
+    ...(isDesktopOffline ? {} : { params: { _view: Date.now() } })
+  }).then(({ data }) => {
+    if (!Array.isArray(data?.records)) throw new Error("Invalid manual evidence response");
+    return data.records;
+  });
+}
+
 export default function ManualEvidencePanel({ view }) {
   const [records, setRecords] = useState([]);
   const [form, setForm] = useState(initial);
   const [message, setMessage] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   async function load() {
+    setLoading(true);
+    setLoadError("");
+    setRecords([]);
     try {
-      const response = await api.get("/manual-evidence");
-      setRecords(response.data.records || []);
+      setRecords(await requestRecords());
     } catch {
-      setMessage("Unable to load manual evidence.");
+      setLoadError("Unable to load manual evidence.");
+    } finally {
+      setLoading(false);
     }
   }
 
   useEffect(() => {
     const controller = new AbortController();
-    api.get("/manual-evidence", { signal: controller.signal })
-      .then((response) => {
+    requestRecords(controller.signal)
+      .then((current) => {
         if (controller.signal.aborted) return;
-        setRecords(response.data.records || []);
+        setRecords(current);
       })
       .catch(() => {
         if (controller.signal.aborted) return;
-        setMessage("Unable to load manual evidence.");
+        setRecords([]);
+        setLoadError("Unable to load manual evidence.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
   }, []);
 
   async function save(event) {
     event.preventDefault();
+    if (saving || loading) return;
+    setSaving(true);
+    setMessage("");
 
     try {
       await api.post("/manual-evidence", form);
@@ -52,6 +76,8 @@ export default function ManualEvidencePanel({ view }) {
       setMessage(
         error.response?.data?.error || "Unable to save observation."
       );
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -97,11 +123,17 @@ export default function ManualEvidencePanel({ view }) {
 
   return (
     <section className="card api-section">
-      <h2>
-        {view === "reports"
-          ? "Manual Assessment Reports"
-          : "Manual Security Observations"}
-      </h2>
+      <div className="results-toolbar">
+        <h2>
+          {view === "reports"
+            ? "Manual Assessment Reports"
+            : "Manual Security Observations"}
+        </h2>
+        <button type="button" className="btn ghost" onClick={load}
+          disabled={loading || saving}>
+          Refresh
+        </button>
+      </div>
 
       <p className="sub">
         Manual observations — pending independent review.
@@ -109,6 +141,7 @@ export default function ManualEvidencePanel({ view }) {
       </p>
 
       {message && <p role="status">{message}</p>}
+      {loadError && <p role="alert">{loadError}</p>}
 
       {view === "findings" && (
         <form onSubmit={save}
@@ -161,7 +194,7 @@ export default function ManualEvidencePanel({ view }) {
           {field("description", "Observation", true)}
           {field("remediation", "Remediation", true)}
 
-          <button className="btn" type="submit">
+          <button className="btn" type="submit" disabled={loading || saving}>
             Save Manual Observation
           </button>
         </form>
@@ -181,11 +214,11 @@ export default function ManualEvidencePanel({ view }) {
         </div>
       )}
 
-      <p>Total manual observations: {records.length}</p>
+      {loading && <p>Loading manual observations...</p>}
+      {!loading && !loadError && <p>Total manual observations: {records.length}</p>}
+      {!loading && !loadError && !records.length && <p>No manual observations recorded.</p>}
 
-      {!records.length && <p>No manual observations recorded.</p>}
-
-      {records.map(record => (
+      {!loading && !loadError && records.map(record => (
         <div
           key={record.id}
           style={{
