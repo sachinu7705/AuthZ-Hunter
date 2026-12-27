@@ -33,21 +33,69 @@ Automated authorization tests currently run against the
 included sample API. crAPI authenticated baseline assessment is supported.
 Full automated crAPI authorization verification is pending.
 
-## Requirements
+## Set up on a new laptop
 
-- Python 3.10 or later
-- Node.js 24 and npm (tested configuration)
-- Docker for OWASP crAPI
+These commands are for Linux (Debian, Ubuntu or Kali).
 
-## Installation
+### 1. Requirements
 
-    python3 -m venv venv
-    source venv/bin/activate
-    python -m pip install -e ".[dev]"
+| Tool | Version | Needed for |
+| --- | --- | --- |
+| Git | any recent | downloading the project |
+| Python | 3.10 or later | backend, CLI, sample API |
+| Node.js and npm | 24 (tested configuration) | frontend |
+| Docker with Compose | any recent | OWASP crAPI only (optional) |
 
-    cd frontend
-    npm ci
-    cd ..
+```bash
+sudo apt update
+sudo apt install -y git python3 python3-venv python3-pip curl
+```
+
+Install Node.js 24 from https://nodejs.org/en/download, then check the versions:
+
+```bash
+python3 --version
+node --version
+npm --version
+```
+
+### 2. Download
+
+```bash
+git clone https://github.com/sachinu7705/AuthZ-Hunter.git
+cd AuthZ-Hunter
+```
+
+If the repository is private, sign in to GitHub first (for example with `gh auth login`).
+
+### 3. Install
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python -m pip install -e . --no-deps
+
+cd frontend
+npm ci
+cd ..
+```
+
+Python package versions are pinned in `requirements.txt`; frontend versions in `frontend/package-lock.json`.
+
+### 4. Check the installation
+
+```bash
+python -m pytest tests/ -v
+authz-hunter --help
+```
+
+### Data on a new laptop
+
+The download contains code only. Your database, identities, scan history, reports and vault key stay on the old laptop, so the new one starts empty. Add your identities and import the API specification again.
+
+To update later, run `git pull`, then repeat step 3.
 
 ## Running the application
 
