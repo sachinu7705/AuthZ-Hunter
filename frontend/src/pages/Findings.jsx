@@ -15,6 +15,16 @@ import { isDesktopOffline } from "../services/appMode";
 import "../styles/api-pages.css";
 import "../styles/results.css";
 
+function requestFindings(signal) {
+  return api.get("/findings", {
+    signal,
+    ...(isDesktopOffline ? {} : { params: { _view: Date.now() } })
+  }).then(({ data }) => {
+    if (!Array.isArray(data?.findings)) throw new Error("Invalid findings response");
+    return data.findings;
+  });
+}
+
 export default function Findings() {
   const [findings, setFindings] = useState([]);
   const [filter, setFilter] = useState("all");
@@ -25,11 +35,11 @@ export default function Findings() {
   async function loadFindings() {
     setLoading(true);
     setError("");
+    setFindings([]);
+    setExpanded(null);
 
     try {
-      const response = await api.get("/findings");
-
-      setFindings(response.data.findings);
+      setFindings(await requestFindings());
     } catch {
       setError("Unable to load security findings.");
     } finally {
@@ -39,13 +49,14 @@ export default function Findings() {
 
   useEffect(() => {
     const controller = new AbortController();
-    api.get("/findings", { signal: controller.signal })
-      .then((response) => {
+    requestFindings(controller.signal)
+      .then((records) => {
         if (controller.signal.aborted) return;
-        setFindings(response.data.findings);
+        setFindings(records);
       })
       .catch(() => {
         if (controller.signal.aborted) return;
+        setFindings([]);
         setError("Unable to load security findings.");
       })
       .finally(() => {
@@ -88,7 +99,7 @@ export default function Findings() {
 
               <div className="v">
                 {
-                  findings.filter(
+                  loading || error ? "—" : findings.filter(
                     (item) => item.severity === severity
                   ).length
                 }
@@ -147,13 +158,13 @@ export default function Findings() {
           </div>
         )}
 
-        {!loading && !filtered.length && (
+        {!loading && !error && !filtered.length && (
           <div className="empty-state">
             No security findings available.
           </div>
         )}
 
-        {filtered.map((finding) => (
+        {!loading && !error && filtered.map((finding) => (
 
           <div
             className="finding-item"

@@ -23,7 +23,22 @@ import "../styles/api-pages.css";
 import "../styles/results.css";
 import "../styles/history.css";
 
-const HISTORY_KEY = isDesktopOffline ? "authz-desktop-ui-history-hidden" : "authz-history-hidden";
+// Version 2 deliberately ignores legacy ID-only preferences: old IDs can
+// refer to different records after a database reset or fresh installation.
+const HISTORY_KEY = isDesktopOffline
+  ? "authz-desktop-ui-history-hidden-v2"
+  : "authz-history-hidden-v2";
+
+function scanIdentity(scan) {
+  if (!Number.isInteger(scan.id) || typeof scan.started_at !== "string" ||
+      !scan.started_at.trim()) return null;
+  return JSON.stringify([scan.id, scan.started_at, String(scan.target ?? "")]);
+}
+
+function pruneHiddenKeys(keys, scans) {
+  const current = new Set(scans.map(scanIdentity).filter(Boolean));
+  return [...new Set(keys.filter(key => current.has(key)))];
+}
 
 
 export default function ScanHistory() {
@@ -35,10 +50,10 @@ export default function ScanHistory() {
   const restoreDialogRef = useRef(null);
   const [restoreScanId, setRestoreScanId] = useState("");
   const [restoreError, setRestoreError] = useState("");
-  const [hiddenIds, setHiddenIds] = useState(() => {
+  const [hiddenKeys, setHiddenKeys] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
-      return Array.isArray(saved) ? saved.filter(Number.isInteger) : [];
+      return Array.isArray(saved) ? [...new Set(saved.filter(key => typeof key === "string"))] : [];
     } catch {
       return [];
     }
@@ -63,7 +78,10 @@ export default function ScanHistory() {
 
       const response = await api.get("/scans");
 
-      setScans(response.data.scans || []);
+      if (!Array.isArray(response.data.scans)) throw new Error("Invalid scan response");
+      const current = response.data.scans;
+      setScans(current);
+      setHiddenKeys(previous => pruneHiddenKeys(previous, current));
 
     } catch {
 
@@ -111,7 +129,10 @@ export default function ScanHistory() {
     api.get("/scans", { signal: controller.signal })
       .then((response) => {
         if (controller.signal.aborted) return;
-        setScans(response.data.scans || []);
+        if (!Array.isArray(response.data.scans)) throw new Error("Invalid scan response");
+        const current = response.data.scans;
+        setScans(current);
+        setHiddenKeys(previous => pruneHiddenKeys(previous, current));
       })
       .catch(() => {
         if (controller.signal.aborted) return;
@@ -123,6 +144,22 @@ export default function ScanHistory() {
     return () => controller.abort();
   }, []);
 
+
+  // Persist stale-key cleanup after successful history loads. Manual writes
+  // below still report storage failures to the user.
+  useEffect(() => {
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(hiddenKeys));
+    } catch {
+      // History remains usable even if browser storage is unavailable.
+    }
+  }, [hiddenKeys]);
+
+  const activeHiddenKeys = pruneHiddenKeys(hiddenKeys, scans);
+  const hiddenKeySet = new Set(activeHiddenKeys);
+  const hiddenIds = scans
+    .filter(scan => hiddenKeySet.has(scanIdentity(scan)))
+    .map(scan => scan.id);
 
   const filteredScans = scans.filter((scan) => {
 
@@ -182,10 +219,17 @@ export default function ScanHistory() {
       closeDeleteDialog();
       return;
     }
-    const next = [...new Set([...hiddenIds, ...ids])];
+    const chosen = scans.filter(scan => ids.includes(scan.id));
+    const keys = chosen.map(scanIdentity);
+    if (chosen.length !== ids.length || keys.some(key => key === null)) {
+      setError("Unable to identify the selected scans safely. Refresh history and try again.");
+      closeDeleteDialog();
+      return;
+    }
+    const next = [...new Set([...activeHiddenKeys, ...keys])];
     try {
       localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
-      setHiddenIds(next);
+      setHiddenKeys(next);
       setCheckedIds(previous => previous.filter(id => !ids.includes(id)));
       if (selected && ids.includes(selected.id)) {
         setSelected(null);
@@ -214,10 +258,16 @@ export default function ScanHistory() {
   function restoreOneScan() {
     const id = Number(restoreScanId);
     if (restoreScanId === "" || !hiddenIds.includes(id)) return;
-    const remaining = hiddenIds.filter(hiddenId => hiddenId !== id);
+    const scan = scans.find(item => item.id === id);
+    const key = scan ? scanIdentity(scan) : null;
+    if (!key || !hiddenKeySet.has(key)) {
+      setRestoreError("This scan is no longer available. Refresh history.");
+      return;
+    }
+    const remaining = activeHiddenKeys.filter(hiddenKey => hiddenKey !== key);
     try {
       localStorage.setItem(HISTORY_KEY, JSON.stringify(remaining));
-      setHiddenIds(remaining);
+      setHiddenKeys(remaining);
       setCheckedIds(previous => previous.filter(checkedId => checkedId !== id));
       setSearch("");
       setFilter("all");
@@ -504,7 +554,7 @@ export default function ScanHistory() {
             <Trash2 size={16} /> Delete Selected ({selectedVisibleIds.length})
           </button>
           {hiddenIds.length > 0 && (
-            <button className="btn ghost" onClick={restoreHidden} disabled={detailsLoading}>
+            <button className="btn ghost" onClick={restoreHidden} disabled={loading || detailsLoading}>
               <RotateCcw size={16} /> Restore hidden scans ({hiddenIds.length})
             </button>
           )}
