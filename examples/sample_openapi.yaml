@@ -1,0 +1,97 @@
+openapi: 3.0.3
+
+info:
+  title: AuthZ Hunter Sample API
+  version: 1.0.0
+  description: Local authorization testing API
+
+servers:
+  - url: http://127.0.0.1:8000
+
+paths:
+
+  /api/users:
+    get:
+      summary: List users
+      responses:
+        "200":
+          description: Success
+
+  /api/users/{id}:
+    get:
+      summary: Get user details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Success
+        "403":
+          description: Access denied
+
+  /api/orders/{id}:
+    get:
+      summary: Get order details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Success
+
+  /api/profile:
+    get:
+      summary: Get profile
+      responses:
+        "200":
+          description: Success
+
+    patch:
+      summary: Update profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+      responses:
+        "200":
+          description: Profile updated
+
+  /api/login:
+    post:
+      summary: User login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        "200":
+          description: Login successful
+
+  /api/admin/users:
+    get:
+      summary: Administrator user list
+      responses:
+        "200":
+          description: Success
+        "403":
+          description: Access denied

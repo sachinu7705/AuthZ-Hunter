@@ -1,0 +1,315 @@
+/* Test Engine */
+
+.engine-page {
+    width: 100%;
+}
+
+/* Statistics */
+
+.engine-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+}
+
+.engine-metric-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    color: var(--mut);
+    font-size: 13px;
+    margin-bottom: 12px;
+}
+
+.engine-metric-label svg {
+    color: var(--cy);
+}
+
+/* Main layout */
+
+.engine-grid {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 18px;
+    align-items: start;
+}
+
+.engine-right {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.engine-section-title {
+    font-size: 13px;
+    color: var(--mut);
+    margin: 20px 0 12px;
+}
+
+/* Test modules */
+
+.engine-module {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 15px;
+    margin-bottom: 10px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.engine-module:hover {
+    border-color: var(--cy);
+    background: rgba(0, 136, 179, 0.04);
+}
+
+.engine-module input {
+    width: 17px;
+    height: 17px;
+    accent-color: #0088b3;
+}
+
+.engine-module-info {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.engine-module-info strong {
+    color: var(--tx);
+    font-size: 13px;
+}
+
+.engine-module-info span {
+    color: var(--mut);
+    font-size: 12px;
+}
+
+.engine-module svg {
+    color: var(--cy);
+}
+
+/* Configuration */
+
+.engine-settings {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+    margin-top: 20px;
+}
+
+.engine-start {
+    width: 100%;
+    justify-content: center;
+    margin: 15px 0;
+    padding: 13px;
+}
+
+.engine-start:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+/* Identities */
+
+.engine-identity {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.engine-identity-icon {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--cy);
+    border: 1px solid var(--line2);
+    border-radius: 10px;
+    background: rgba(0, 136, 179, 0.05);
+}
+
+/* Engine status */
+
+.engine-status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--cy);
+    font-size: 13px;
+    margin: 15px 0;
+}
+
+.engine-progress {
+    width: 100%;
+    height: 8px;
+    background: rgba(0, 136, 179, 0.1);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 10px;
+}
+
+.engine-progress > div {
+    height: 100%;
+    background: var(--cy);
+    border-radius: 10px;
+    transition: width 0.3s ease;
+}
+
+/* Console */
+
+.engine-console {
+    background: rgba(0, 136, 179, 0.04);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 15px;
+    margin-top: 20px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: var(--mut);
+    line-height: 1.9;
+}
+
+.engine-console p {
+    margin: 5px 0;
+}
+
+/* Responsive design */
+
+@media (max-width: 1000px) {
+
+    .engine-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .engine-metrics {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+}
+
+@media (max-width: 600px) {
+
+    .engine-metrics,
+    .engine-settings {
+        grid-template-columns: 1fr;
+    }
+
+}
+/* Scan verdicts */
+
+.verdict-passed {
+    color: #087f5b;
+    font-weight: 600;
+}
+
+.verdict-vulnerable {
+    color: #d94c65;
+    font-weight: 600;
+}
+
+.verdict-review {
+    color: #b7791f;
+    font-weight: 600;
+}
+
+.verdict-error {
+    color: #d94c65;
+    font-weight: 600;
+}
+
+/* Scan loading animation */
+
+.engine-loading {
+    animation: engine-loading 1.2s infinite alternate;
+}
+
+@keyframes engine-loading {
+    from {
+        opacity: 0.4;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+/* Multi-target engine additions */
+
+.engine-module-disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+}
+
+.engine-resource-card {
+    padding: 16px;
+    margin-top: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: rgba(0, 136, 179, 0.035);
+}
+
+.engine-resource-card > strong {
+    color: var(--tx);
+    font-size: 14px;
+}
+
+.engine-resource-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.engine-resource-row svg {
+    color: var(--cy);
+}
+
+.engine-resource-row span {
+    flex: 1;
+    font-size: 13px;
+    color: var(--mut);
+}
+
+.engine-resource-row strong {
+    font-size: 18px;
+    color: var(--tx);
+}
+
+.engine-resource-item {
+    padding: 8px 12px;
+    margin: 8px 0;
+    border-radius: 8px;
+    background: rgba(0, 136, 179, 0.06);
+    color: var(--mut);
+    font-size: 12px;
+}
+
+.engine-page select.api-input {
+    width: 100%;
+    cursor: pointer;
+}
+
+.verdict-skipped {
+    color: var(--mut);
+    font-weight: 600;
+}
+/* Baseline assessment integration */
+
+.engine-console a.btn {
+    display: flex;
+    justify-content: center;
+    margin-top: 12px;
+    text-decoration: none;
+}
+
+.engine-console a.btn:hover {
+    border-color: var(--cy);
+}

@@ -1,0 +1,42 @@
+
+# Python environments
+venv/
+.venv/
+
+# Python cache and generated files
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.pytest_cache/
+.coverage
+coverage/
+
+# Node.js dependencies and builds
+node_modules/
+dist/
+.vite/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Local databases and private records
+/data/
+/reports/
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs
+logs/
+*.log
+
+# Backups and temporary files
+*.bak
+*.tmp
+reporting-backup-*/
+

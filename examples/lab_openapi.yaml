@@ -1,0 +1,132 @@
+openapi: 3.0.3
+
+info:
+  title: AuthZ Hunter Security Lab
+  version: 1.0.0
+  description: Local API authorization testing lab
+
+servers:
+  - url: http://127.0.0.1:8000
+
+security:
+  - bearerAuth: []
+
+components:
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+
+  parameters:
+    OrderId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        example: 101
+
+  requestBodies:
+    Profile:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+
+  responses:
+    Success:
+      description: Successful request
+
+    Unauthorized:
+      description: Authentication required
+
+    Forbidden:
+      description: Access denied
+
+paths:
+
+  /api/profile:
+    get:
+      summary: Current user profile
+      responses:
+        "200":
+          $ref: "#/components/responses/Success"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/vulnerable/orders/{id}:
+    get:
+      summary: Get customer order
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+      responses:
+        "200":
+          $ref: "#/components/responses/Success"
+
+  /api/secure/orders/{id}:
+    get:
+      summary: Get protected customer order
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+      responses:
+        "200":
+          $ref: "#/components/responses/Success"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/vulnerable/admin/users:
+    get:
+      summary: Administrator user list
+      responses:
+        "200":
+          $ref: "#/components/responses/Success"
+
+  /api/secure/admin/users:
+    get:
+      summary: Protected administrator user list
+      responses:
+        "200":
+          $ref: "#/components/responses/Success"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/vulnerable/profile:
+    patch:
+      summary: Update user profile
+      requestBody:
+        $ref: "#/components/requestBodies/Profile"
+      responses:
+        "200":
+          $ref: "#/components/responses/Success"
+
+  /api/secure/profile:
+    patch:
+      summary: Update protected user profile
+      requestBody:
+        $ref: "#/components/requestBodies/Profile"
+      responses:
+        "200":
+          $ref: "#/components/responses/Success"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/vulnerable/private:
+    get:
+      summary: Private customer records
+      responses:
+        "200":
+          $ref: "#/components/responses/Success"
+
+  /api/secure/private:
+    get:
+      summary: Protected customer records
+      responses:
+        "200":
+          $ref: "#/components/responses/Success"
+        "401":
+          $ref: "#/components/responses/Unauthorized"

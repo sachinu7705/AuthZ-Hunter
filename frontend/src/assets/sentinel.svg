@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 470" aria-label="AuthZ Sentinel robot mascot"><style>.float{animation:fl 4s ease-in-out infinite}.spin{animation:sp 20s linear infinite;transform-origin:200px 372px}.spin2{animation:sp 32s linear infinite reverse;transform-origin:200px 372px}.pulse{animation:pu 2.2s ease-in-out infinite}@keyframes fl{50%{transform:translateY(-10px)}}@keyframes sp{to{transform:rotate(360deg)}}@keyframes pu{50%{opacity:.45}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+        <defs>
+          <radialGradient id="g1" cx="50%" cy="45%" r="50%"><stop offset="0" stop-color="#22e4ff" stop-opacity=".4"/><stop offset="1" stop-color="#22e4ff" stop-opacity="0"/></radialGradient>
+          <linearGradient id="mt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2fbff"/><stop offset=".5" stop-color="#a9c9dd"/><stop offset="1" stop-color="#4b6b84"/></linearGradient>
+          <radialGradient id="ey"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#6ff6ff"/><stop offset="1" stop-color="#00c8ff"/></radialGradient>
+          <filter id="gl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <circle cx="200" cy="210" r="200" fill="url(#g1)"/>
+        <g fill="none" stroke="#22e4ff" filter="url(#gl)"><ellipse cx="200" cy="372" rx="170" ry="34" stroke-width="2" opacity=".7"/><ellipse class="spin" cx="200" cy="372" rx="135" ry="26" stroke-width="2" stroke-dasharray="12 10"/><ellipse class="spin2" cx="200" cy="372" rx="95" ry="18" stroke-width="2" stroke-dasharray="4 8"/><ellipse cx="200" cy="372" rx="52" ry="10" stroke-width="2.500"/></g>
+        <g class="float">
+          <line x1="200" y1="58" x2="200" y2="82" stroke="#8fb2c9" stroke-width="4" stroke-linecap="round"/><circle cx="200" cy="52" r="7" fill="#22e4ff" class="pulse" filter="url(#gl)"/>
+          <rect x="106" y="146" width="20" height="56" rx="10" fill="#5b7d95"/><rect x="274" y="146" width="20" height="56" rx="10" fill="#5b7d95"/>
+          <rect x="124" y="80" width="152" height="130" rx="52" fill="url(#mt)"/>
+          <rect x="140" y="108" width="120" height="74" rx="34" fill="#06121f" stroke="#22e4ff" stroke-width="2" filter="url(#gl)"/>
+          <circle cx="174" cy="145" r="14" fill="url(#ey)" filter="url(#gl)"/><circle cx="226" cy="145" r="14" fill="url(#ey)" filter="url(#gl)"/>
+          <rect x="184" y="208" width="32" height="18" rx="6" fill="#5b7d95"/>
+          <ellipse cx="138" cy="262" rx="32" ry="36" fill="url(#mt)"/><ellipse cx="262" cy="262" rx="32" ry="36" fill="url(#mt)"/>
+          <path d="M156 228h88v48q0 44-44 66-44-22-44-66z" fill="url(#mt)"/>
+          <path d="M165 238h70v38q0 34-35 52-35-18-35-52z" fill="#06121f" stroke="#22e4ff" stroke-width="2" filter="url(#gl)"/>
+          <circle cx="200" cy="278" r="16" fill="#22e4ff" filter="url(#gl)" class="pulse"/><path d="m192 278 6 6 11-13" fill="none" stroke="#04121f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+      </svg>

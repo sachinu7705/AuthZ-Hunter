@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+readme = "README.md"
+name = "authz-hunter"
+version = "0.1.0"
+description = "Local API Authorization Security Assessment Tool"
+requires-python = ">=3.10"
+
+dependencies = [
+    "Flask",
+    "flask-cors",
+    "requests",
+    "PyYAML",
+    "openapi-spec-validator",
+    "cryptography",
+    "typer",
+    "reportlab",
+    "waitress"
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "build"
+]
+
+[project.scripts]
+authz-hunter = "authz_hunter.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = [
+    "authz_hunter*",
+    "backend*",
+    "sample_api*"
+]
+exclude = [
+    "tests*",
+    "venv*",
+    "frontend*"
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
