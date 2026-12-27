@@ -9,6 +9,9 @@ Version: 0.1.0
 AuthZ Hunter is a local API security assessment platform
 built using Python, Flask, React and SQLite.
 
+<img width="1339" height="595" alt="1" src="https://github.com/user-attachments/assets/02f7227f-9659-496c-98cd-d584e50d5c6e" />
+
+
 ## Features
 
 - OpenAPI specification import
