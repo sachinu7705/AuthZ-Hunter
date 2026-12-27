@@ -11,22 +11,32 @@ import {
 import { Link } from "react-router-dom";
 import api from "../services/api";
 import { isDesktopOffline } from "../services/appMode";
+import { useHiddenScanKeys, hiddenScanIds } from "../services/scanVisibility";
 
 import "../styles/api-pages.css";
 import "../styles/results.css";
 
-function requestFindings(signal) {
-  return api.get("/findings", {
+async function requestFindings(signal) {
+  const options = {
     signal,
     ...(isDesktopOffline ? {} : { params: { _view: Date.now() } })
-  }).then(({ data }) => {
-    if (!Array.isArray(data?.findings)) throw new Error("Invalid findings response");
-    return data.findings;
-  });
+  };
+  const [findingsResponse, scansResponse] = await Promise.all([
+    api.get("/findings", options),
+    api.get("/scans", options)
+  ]);
+  const findings = findingsResponse.data?.findings;
+  const scans = scansResponse.data?.scans;
+  if (!Array.isArray(findings) || !Array.isArray(scans)) {
+    throw new Error("Invalid findings or scans response");
+  }
+  return { findings, scans };
 }
 
 export default function Findings() {
   const [findings, setFindings] = useState([]);
+  const [scans, setScans] = useState([]);
+  const hiddenKeys = useHiddenScanKeys();
   const [filter, setFilter] = useState("all");
   const [expanded, setExpanded] = useState(null);
   const [error, setError] = useState("");
@@ -36,12 +46,15 @@ export default function Findings() {
     setLoading(true);
     setError("");
     setFindings([]);
+    setScans([]);
     setExpanded(null);
 
     try {
-      setFindings(await requestFindings());
+      const { findings: records, scans: currentScans } = await requestFindings();
+      setFindings(records);
+      setScans(currentScans);
     } catch {
-      setError("Unable to load security findings.");
+      setError("Unable to load security findings and scan visibility information.");
     } finally {
       setLoading(false);
     }
@@ -50,14 +63,16 @@ export default function Findings() {
   useEffect(() => {
     const controller = new AbortController();
     requestFindings(controller.signal)
-      .then((records) => {
+      .then(({ findings: records, scans: currentScans }) => {
         if (controller.signal.aborted) return;
         setFindings(records);
+        setScans(currentScans);
       })
       .catch(() => {
         if (controller.signal.aborted) return;
         setFindings([]);
-        setError("Unable to load security findings.");
+        setScans([]);
+        setError("Unable to load security findings and scan visibility information.");
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -65,7 +80,11 @@ export default function Findings() {
     return () => controller.abort();
   }, []);
 
-  const filtered = findings.filter(
+  const hiddenIds = hiddenScanIds(scans, hiddenKeys);
+  const visibleFindings = findings.filter(finding => !hiddenIds.has(String(finding.scan_id)));
+  const hiddenCount = findings.length - visibleFindings.length;
+
+  const filtered = visibleFindings.filter(
     (finding) =>
       filter === "all" ||
       finding.severity === filter
@@ -79,7 +98,7 @@ export default function Findings() {
           <h1>Security Findings</h1>
 
           <p className="sub">
-            Recorded API authorization findings
+            Recorded API authorization findings · Counts reflect visible scans
           </p>
         </div>
 
@@ -99,7 +118,7 @@ export default function Findings() {
 
               <div className="v">
                 {
-                  loading || error ? "—" : findings.filter(
+                  loading || error ? "—" : visibleFindings.filter(
                     (item) => item.severity === severity
                   ).length
                 }
@@ -110,6 +129,13 @@ export default function Findings() {
         )}
 
       </div>
+
+      {!loading && !error && hiddenCount > 0 && (
+        <p className="sub">
+          {hiddenCount} finding(s) hidden by this browser's scan preferences.
+          Stored findings remain intact.{" "}<Link to="/history">Restore from Scan History</Link>.
+        </p>
+      )}
 
       {error && (
         <div className="api-alert api-error">
@@ -160,7 +186,11 @@ export default function Findings() {
 
         {!loading && !error && !filtered.length && (
           <div className="empty-state">
-            No security findings available.
+            {visibleFindings.length
+              ? "No visible findings match the selected severity."
+              : hiddenCount
+                ? "All recorded scan findings are hidden. Restore scans in Scan History."
+                : "No security findings available."}
           </div>
         )}
 

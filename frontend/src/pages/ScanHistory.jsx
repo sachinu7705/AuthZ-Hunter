@@ -17,29 +17,18 @@ import {
 import { Link } from "react-router-dom";
 
 import api from "../services/api";
-import { isDesktopOffline } from "../services/appMode";
+import {
+  useHiddenScanKeys,
+  scanIdentity,
+  pruneHiddenKeys,
+  reconcileHiddenScans,
+  readHiddenScanKeys,
+  writeHiddenScanKeys,
+} from "../services/scanVisibility";
 
 import "../styles/api-pages.css";
 import "../styles/results.css";
 import "../styles/history.css";
-
-// Version 2 deliberately ignores legacy ID-only preferences: old IDs can
-// refer to different records after a database reset or fresh installation.
-const HISTORY_KEY = isDesktopOffline
-  ? "authz-desktop-ui-history-hidden-v2"
-  : "authz-history-hidden-v2";
-
-function scanIdentity(scan) {
-  if (!Number.isInteger(scan.id) || typeof scan.started_at !== "string" ||
-      !scan.started_at.trim()) return null;
-  return JSON.stringify([scan.id, scan.started_at, String(scan.target ?? "")]);
-}
-
-function pruneHiddenKeys(keys, scans) {
-  const current = new Set(scans.map(scanIdentity).filter(Boolean));
-  return [...new Set(keys.filter(key => current.has(key)))];
-}
-
 
 export default function ScanHistory() {
 
@@ -50,14 +39,7 @@ export default function ScanHistory() {
   const restoreDialogRef = useRef(null);
   const [restoreScanId, setRestoreScanId] = useState("");
   const [restoreError, setRestoreError] = useState("");
-  const [hiddenKeys, setHiddenKeys] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
-      return Array.isArray(saved) ? [...new Set(saved.filter(key => typeof key === "string"))] : [];
-    } catch {
-      return [];
-    }
-  });
+  const hiddenKeys = useHiddenScanKeys();
   const [selected, setSelected] = useState(null);
   const [results, setResults] = useState([]);
 
@@ -81,7 +63,7 @@ export default function ScanHistory() {
       if (!Array.isArray(response.data.scans)) throw new Error("Invalid scan response");
       const current = response.data.scans;
       setScans(current);
-      setHiddenKeys(previous => pruneHiddenKeys(previous, current));
+      try { reconcileHiddenScans(current); } catch { /* Display still works if storage is unavailable. */ }
 
     } catch {
 
@@ -132,7 +114,7 @@ export default function ScanHistory() {
         if (!Array.isArray(response.data.scans)) throw new Error("Invalid scan response");
         const current = response.data.scans;
         setScans(current);
-        setHiddenKeys(previous => pruneHiddenKeys(previous, current));
+        try { reconcileHiddenScans(current); } catch { /* Display still works if storage is unavailable. */ }
       })
       .catch(() => {
         if (controller.signal.aborted) return;
@@ -144,16 +126,6 @@ export default function ScanHistory() {
     return () => controller.abort();
   }, []);
 
-
-  // Persist stale-key cleanup after successful history loads. Manual writes
-  // below still report storage failures to the user.
-  useEffect(() => {
-    try {
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(hiddenKeys));
-    } catch {
-      // History remains usable even if browser storage is unavailable.
-    }
-  }, [hiddenKeys]);
 
   const activeHiddenKeys = pruneHiddenKeys(hiddenKeys, scans);
   const hiddenKeySet = new Set(activeHiddenKeys);
@@ -226,10 +198,9 @@ export default function ScanHistory() {
       closeDeleteDialog();
       return;
     }
-    const next = [...new Set([...activeHiddenKeys, ...keys])];
+    const next = [...new Set([...pruneHiddenKeys(readHiddenScanKeys(), scans), ...keys])];
     try {
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
-      setHiddenKeys(next);
+      writeHiddenScanKeys(next);
       setCheckedIds(previous => previous.filter(id => !ids.includes(id)));
       if (selected && ids.includes(selected.id)) {
         setSelected(null);
@@ -264,10 +235,9 @@ export default function ScanHistory() {
       setRestoreError("This scan is no longer available. Refresh history.");
       return;
     }
-    const remaining = activeHiddenKeys.filter(hiddenKey => hiddenKey !== key);
+    const remaining = pruneHiddenKeys(readHiddenScanKeys(), scans).filter(hiddenKey => hiddenKey !== key);
     try {
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(remaining));
-      setHiddenKeys(remaining);
+      writeHiddenScanKeys(remaining);
       setCheckedIds(previous => previous.filter(checkedId => checkedId !== id));
       setSearch("");
       setFilter("all");
@@ -421,11 +391,11 @@ export default function ScanHistory() {
         <p id="history-delete-description">
           Remove {pendingDeleteIds.length === 1
             ? `scan #${pendingDeleteIds[0]}`
-            : `these ${pendingDeleteIds.length} selected scans`} from your history view?
+            : `these ${pendingDeleteIds.length} selected scans`} from History, Reports and Evidence views?
         </p>
         <p className="history-delete-note">
           Your stored assessment records and evidence will be preserved.
-          You can restore hidden scans at any time.
+          You can restore hidden scans at any time from Scan History.
         </p>
         <div className="history-delete-actions">
           <button type="button" autoFocus onClick={closeDeleteDialog}>Cancel</button>
@@ -550,7 +520,7 @@ export default function ScanHistory() {
           <button className="btn ghost verdict-vulnerable"
             onClick={() => removeFromView(selectedVisibleIds)}
             disabled={!selectedVisibleIds.length || loading || detailsLoading}
-            title="Remove selected rows from this view; preserve stored evidence">
+            title="Hide selected rows from History, Reports and Evidence; preserve stored records">
             <Trash2 size={16} /> Delete Selected ({selectedVisibleIds.length})
           </button>
           {hiddenIds.length > 0 && (
@@ -572,7 +542,7 @@ export default function ScanHistory() {
           </div>
 
         </div>
-        <p className="sub">Delete removes rows from this browser's history view only. Stored scans, findings and evidence remain unchanged.</p>
+        <p className="sub">Delete hides rows in this browser's Scan History, Reports and Evidence views. Stored scans, findings and evidence remain unchanged. Restore hidden scans here.</p>
 
 
         <div className="history-filters">
@@ -703,7 +673,7 @@ export default function ScanHistory() {
                     <button className="btn ghost verdict-vulnerable"
                       disabled={detailsLoading || loading}
                       onClick={() => removeFromView([scan.id])}
-                      title="Remove from history view">
+                      title="Hide from History, Reports and Evidence">
                       <Trash2 size={16} /> Delete
                     </button>
 
@@ -743,7 +713,7 @@ export default function ScanHistory() {
       </section>
 
 
-      {selected && (
+      {selected && !hiddenIds.includes(selected.id) && (
 
         <section className="card api-section">
 

@@ -1,6 +1,8 @@
 import RemediationStatusPanel from "../components/RemediationStatusPanel";
 import ManualEvidencePanel from "../components/ManualEvidencePanel";
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { useHiddenScanKeys, hiddenScanIds, scanIdentity } from "../services/scanVisibility";
 
 import {
   FileText,
@@ -27,12 +29,20 @@ import "../styles/reports.css";
 export default function Reports() {
 
   const [scans, setScans] = useState([]);
-  const [scanId, setScanId] = useState("");
+  const hiddenKeys = useHiddenScanKeys();
+  const hiddenIds = hiddenScanIds(scans, hiddenKeys);
+  const visibleScans = scans.filter(scan => !hiddenIds.has(String(scan.id)));
+  const [preferredId, setScanId] = useState(null);
+  const selectedScan = preferredId === "" ? null :
+    visibleScans.find(scan => String(scan.id) === preferredId) || visibleScans[0] || null;
+  const scanId = selectedScan ? String(selectedScan.id) : "";
+  const identity = selectedScan ? (scanIdentity(selectedScan) ?? scanId) : null;
   const [reportResult, setReportResult] = useState(null);
-  const report = reportResult?.scanId === scanId ? reportResult.data : null;
+  const [revision, setRevision] = useState(0);
+  const report = scanId && reportResult?.identity === identity && reportResult?.revision === revision ? reportResult.data : null;
 
   const [loading, setLoading] = useState(true);
-  const reportLoading = Boolean(scanId) && reportResult?.scanId !== scanId;
+  const reportLoading = Boolean(scanId) && (reportResult?.identity !== identity || reportResult?.revision !== revision);
   const [downloading, setDownloading] = useState("");
   const [error, setError] = useState("");
 
@@ -45,7 +55,7 @@ export default function Reports() {
       const imported = await importDesktopReport(file);
       await loadScans();
       setScanId(String(imported.scan.id));
-      setReportResult({scanId:String(imported.scan.id), data:imported});
+      setReportResult(null);
     } catch (err) { setError(err.message || "Report import failed."); }
   }
 
@@ -58,28 +68,16 @@ export default function Reports() {
 
       const response = await api.get("/scans");
 
-      const items = response.data.scans || [];
+      if (!Array.isArray(response.data.scans)) throw new Error("Invalid scans response");
+      const items = response.data.scans;
 
       setScans(items);
-
-      setScanId((previous) => {
-
-        if (
-          items.some(
-            (item) => String(item.id) === previous
-          )
-        ) {
-          return previous;
-        }
-
-        return items.length
-          ? String(items[0].id)
-          : "";
-
-      });
+      setRevision(previous => previous + 1);
 
     } catch {
 
+      setScans([]);
+      setReportResult(null);
       setError("Unable to load available scans.");
 
     } finally {
@@ -96,16 +94,14 @@ export default function Reports() {
     api.get("/scans", { signal: controller.signal })
       .then((response) => {
         if (controller.signal.aborted) return;
-        const items = response.data.scans || [];
+        if (!Array.isArray(response.data.scans)) throw new Error("Invalid scans response");
+        const items = response.data.scans;
         setScans(items);
-        setScanId((previous) =>
-          items.some((item) => String(item.id) === previous)
-            ? previous
-            : items.length ? String(items[0].id) : ""
-        );
       })
       .catch(() => {
         if (controller.signal.aborted) return;
+        setScans([]);
+        setReportResult(null);
         setError("Unable to load available scans.");
       })
       .finally(() => {
@@ -120,16 +116,16 @@ export default function Reports() {
     api.get(`/reports/${scanId}`, { signal: controller.signal })
       .then((response) => {
         if (controller.signal.aborted) return;
-        setReportResult({ scanId, data: response.data.report });
+        setReportResult({ identity, revision, data: response.data.report });
         setError("");
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
-        setReportResult({ scanId, data: null });
+        setReportResult({ identity, revision, data: null });
         setError(err.response?.data?.error || "Unable to load report.");
       });
     return () => controller.abort();
-  }, [scanId]);
+  }, [scanId, identity, revision]);
 
   function selectScan(nextId) {
     if (nextId === scanId) return;
@@ -341,7 +337,7 @@ export default function Reports() {
               Select a scan
             </option>
 
-            {scans.map((scan) => (
+            {visibleScans.map((scan) => (
 
               <option
                 key={scan.id}
@@ -357,6 +353,17 @@ export default function Reports() {
             ))}
 
           </select>
+          {hiddenIds.size > 0 && (
+            <p className="sub">
+              {hiddenIds.size} scan(s) hidden in this browser. Stored reports remain intact.
+              {" "}<Link to="/history">Restore from Scan History</Link>.
+            </p>
+          )}
+          {!loading && !error && !visibleScans.length && (
+            <p className="sub">
+              {hiddenIds.size ? "All available scans are hidden." : "No saved scans available."}
+            </p>
+          )}
 
         </div>
 
@@ -407,6 +414,7 @@ export default function Reports() {
       )}
 
 
+      {report && (
       <div className="results-metrics">
 
         {metrics.map(
@@ -440,6 +448,7 @@ export default function Reports() {
         )}
 
       </div>
+      )}
 
 
       {report && (

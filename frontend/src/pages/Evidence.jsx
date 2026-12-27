@@ -1,6 +1,7 @@
 import ManualEvidencePanel from "../components/ManualEvidencePanel";
-import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Fragment, useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useHiddenScanKeys, hiddenScanIds } from "../services/scanVisibility";
 
 import {
   FileSearch,
@@ -38,74 +39,118 @@ function ResponsePanel({ title, data }) {
 }
 
 
-export default function Evidence({ readOnly = false } = {}) {
+async function requestEvidence(readOnly, signal) {
+  const [evidenceResponse, scansResponse] = await Promise.all([
+    api.get(readOnly ? "/report-evidence" : "/evidence", { signal }),
+    api.get("/scans", { signal })
+  ]);
+  const items = evidenceResponse.data?.evidence;
+  const scans = scansResponse.data?.scans;
+  if (!Array.isArray(items) || !Array.isArray(scans)) {
+    throw new Error("Invalid evidence or scans response");
+  }
+  return { items, scans };
+}
 
+function EvidenceDetails({ selected, readOnly }) {
+  const details = selected.response_data || {};
+  return (
+    <section className="card api-section" style={{ margin: 0, minWidth: 0 }}>
+      <h2><i /> Evidence #{selected.id}</h2>
+      <p className="mono">
+        {selected.method}{" "}
+        {selected.request_data?.path || selected.path}
+      </p>
+
+      {readOnly || isDesktopOffline ? (
+        <p className="sub">Stored verdict and HTTP status only; raw request and response bodies are not displayed in reporting mode.</p>
+      ) : (
+        <div className="response-grid">
+          <ResponsePanel title="Authorized Baseline" data={details.baseline} />
+          <ResponsePanel title="Test Candidate" data={details.candidate} />
+        </div>
+      )}
+
+      <div className="finding-details">
+        <h3>Comparison Result</h3>
+        <p>
+          HTTP status: {selected.status_code ?? "—"} · Verdict:{" "}
+          <strong className={`verdict-${selected.verdict}`}>
+            {selected.verdict.toUpperCase()}
+          </strong>
+        </p>
+        <p>Similarity: {details.similarity == null ? "Not applicable" : `${details.similarity}%`}</p>
+        <p>{details.reason}</p>
+      </div>
+
+      {!readOnly && !isDesktopOffline && details.verification && (
+        <ResponsePanel title="State Verification" data={details.verification} />
+      )}
+      {!readOnly && !isDesktopOffline && details.cleanup && (
+        <ResponsePanel title="Cleanup Verification" data={details.cleanup} />
+      )}
+    </section>
+  );
+}
+
+export default function Evidence({ readOnly = false } = {}) {
   const [evidence, setEvidence] = useState([]);
-  const [selected, setSelected] = useState(null);
+  const [scans, setScans] = useState([]);
+  const [selectedId, setSelectedId] = useState(null);
   const [error, setError] = useState("");
   const [refreshing, setLoading] = useState(false);
   const [loadedResult, setLoadedResult] = useState(undefined);
-
   const [searchParams] = useSearchParams();
-
   const requestedResult = searchParams.get("result");
   const loading = refreshing || loadedResult !== requestedResult;
 
-  async function loadEvidence() {
+  const hiddenKeys = useHiddenScanKeys();
+  const hiddenIds = hiddenScanIds(scans, hiddenKeys);
+  const visibleEvidence = evidence.filter(item => !hiddenIds.has(String(item.scan_id)));
+  const hiddenEvidenceCount = evidence.length - visibleEvidence.length;
 
+  async function loadEvidence() {
     setLoading(true);
     setError("");
-
     try {
-
-      const response = await api.get(readOnly ? "/report-evidence" : "/evidence");
-
-      const items = response.data.evidence;
-
+      const { items, scans: currentScans } = await requestEvidence(readOnly);
       setEvidence(items);
-
-      const match = items.find(
-        (item) =>
-          String(item.id) === requestedResult
-      );
-
-      setSelected(
-        match || items[0] || null
-      );
-
+      setScans(currentScans);
+      setSelectedId(previous => items.some(item => String(item.id) === previous)
+        ? previous : null);
     } catch {
-
-      setError("Unable to load scan evidence.");
-
+      setEvidence([]);
+      setScans([]);
+      setSelectedId(null);
+      setError("Unable to load scan evidence and visibility information.");
     } finally {
-
       setLoading(false);
-
     }
   }
 
   useEffect(() => {
     const controller = new AbortController();
-    api.get(readOnly ? "/report-evidence" : "/evidence", { signal: controller.signal })
-      .then((response) => {
+    requestEvidence(readOnly, controller.signal)
+      .then(({ items, scans: currentScans }) => {
         if (controller.signal.aborted) return;
-        const items = response.data.evidence;
         setEvidence(items);
-        setSelected(items.find((item) => String(item.id) === requestedResult)
-          || items[0] || null);
+        setScans(currentScans);
+        setSelectedId(items.some(item => String(item.id) === requestedResult)
+          ? requestedResult : null);
         setError("");
       })
       .catch(() => {
         if (controller.signal.aborted) return;
-        setError("Unable to load scan evidence.");
+        setEvidence([]);
+        setScans([]);
+        setSelectedId(null);
+        setError("Unable to load scan evidence and visibility information.");
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoadedResult(requestedResult);
       });
     return () => controller.abort();
   }, [requestedResult, readOnly]);
-
-  const details = selected?.response_data || {};
 
   return (
 
@@ -153,6 +198,13 @@ export default function Evidence({ readOnly = false } = {}) {
 
         </div>
 
+        {hiddenEvidenceCount > 0 && (
+          <p className="sub">
+            {hiddenEvidenceCount} evidence record(s) hidden by this browser's scan preferences.
+            Records remain stored.{" "}<Link to="/history">Restore from Scan History</Link>.
+          </p>
+        )}
+
         <div className="tablewrap">
 
           <table>
@@ -170,9 +222,10 @@ export default function Evidence({ readOnly = false } = {}) {
 
             <tbody>
 
-              {evidence.map((item) => (
+              {!loading && !error && visibleEvidence.map((item) => (
 
-                <tr key={item.id}>
+                <Fragment key={item.id}>
+                <tr>
 
                   <td>#{item.scan_id}</td>
 
@@ -196,24 +249,36 @@ export default function Evidence({ readOnly = false } = {}) {
                   <td>
                     <button
                       className="btn ghost"
-                      onClick={() => setSelected(item)}
+                      aria-expanded={selectedId === String(item.id)}
+                      onClick={() => setSelectedId(previous =>
+                        previous === String(item.id) ? null : String(item.id))}
                     >
-                      View
+                      {selectedId === String(item.id) ? "Close" : "View"}
                     </button>
                   </td>
 
                 </tr>
+                {selectedId === String(item.id) && (
+                  <tr>
+                    <td colSpan={6} style={{ padding: "12px", whiteSpace: "normal", textAlign: "left" }}>
+                      <EvidenceDetails selected={item} readOnly={readOnly} />
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
 
               ))}
 
-              {!evidence.length && (
+              {(loading || (!error && !visibleEvidence.length)) && (
 
                 <tr>
                   <td colSpan={6}>
                     <div className="empty-state">
                       {loading
                         ? "Loading evidence..."
-                        : "No evidence collected yet."}
+                        : hiddenEvidenceCount
+                          ? "All collected evidence is hidden. Restore scans in Scan History."
+                          : "No evidence collected yet."}
                     </div>
                   </td>
                 </tr>
@@ -227,80 +292,6 @@ export default function Evidence({ readOnly = false } = {}) {
         </div>
 
       </section>
-
-      {selected && (
-
-        <section className="card api-section">
-
-          <h2>
-            <i />
-            Evidence #{selected.id}
-          </h2>
-
-          <p className="mono">
-            {selected.method}{" "}
-            {selected.request_data?.path || selected.path}
-          </p>
-
-          {readOnly || isDesktopOffline ? <p className="sub">Stored verdict and HTTP status only; raw request and response bodies are not displayed in reporting mode.</p> : <div className="response-grid">
-
-            <ResponsePanel
-              title="Authorized Baseline"
-              data={details.baseline}
-            />
-
-            <ResponsePanel
-              title="Test Candidate"
-              data={details.candidate}
-            />
-
-          </div>}
-
-          <div className="finding-details">
-
-            <h3>Comparison Result</h3>
-
-            <p>
-              HTTP status: {selected.status_code ?? "—"} · Verdict:{" "}
-              <strong
-                className={`verdict-${selected.verdict}`}
-              >
-                {selected.verdict.toUpperCase()}
-              </strong>
-            </p>
-
-            <p>
-              Similarity:{" "}
-              {details.similarity == null
-                ? "Not applicable"
-                : `${details.similarity}%`}
-            </p>
-
-            <p>{details.reason}</p>
-
-          </div>
-
-          {details.verification && (
-
-            <ResponsePanel
-              title="State Verification"
-              data={details.verification}
-            />
-
-          )}
-
-          {details.cleanup && (
-
-            <ResponsePanel
-              title="Cleanup Verification"
-              data={details.cleanup}
-            />
-
-          )}
-
-        </section>
-
-      )}
 
       {!readOnly && <ManualEvidencePanel view="evidence" />}
 
